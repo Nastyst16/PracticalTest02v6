@@ -1,1 +1,2 @@
-# PracticalTest02v6
+# NASTASE Cristian-Gabriel
+rezolvarea pe celalalt branch
