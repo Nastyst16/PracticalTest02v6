@@ -12,6 +12,7 @@ import java.io.IOException
 import java.net.Socket
 
 // MODIFICARE: Primim ServerThread in constructor pentru a accesa Cache-ul (HashMap-ul)
+//var last_timestamp = 0
 class CommunicationThread(private val serverThread: ServerThread, private val socket: Socket) : Thread() {
 
     override fun run() {
@@ -33,56 +34,68 @@ class CommunicationThread(private val serverThread: ServerThread, private val so
             var data = serverThread.getData()[bitcoin_monetar]
 //            var data = serverThread.getData()
 
-            if (data == null) {
-                Log.i(Constants.TAG, "Data not in cache for Bitcoin Value. Fetching from web...")
+            var last_timestamp = 0
+            if (data != null) {
+                last_timestamp = data.timestamp.toInt()
+            }
 
-                // 4. Cerinta 3b: Daca nu avem date, le descarcam cu OkHttp
-                val client = OkHttpClient()
+
+//            if (data == null) {
+            Log.i(Constants.TAG, "Data not in cache for Bitcoin Value. Fetching from web...")
+
+            // 4. Cerinta 3b: Daca nu avem date, le descarcam cu OkHttp
+            val client = OkHttpClient()
 //                val url = "${Constants.API_URL}?q=$city&appid=${Constants.API_KEY}&units=metric"
-                val url = "${Constants.API_URL}$bitcoin_monetar"
+            val url = "${Constants.API_URL}$bitcoin_monetar"
 
-                val request = Request.Builder().url(url).build()
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string()
+            val request = Request.Builder().url(url).build()
+            val response = client.newCall(request).execute()
+            val responseBody = response.body?.string()
 
 
-                if (responseBody != null) {
-                    // 5. Parsam JSON-ul primit de la OpenWeather
-                    val content = JSONObject(responseBody)
-                    val dataaa = content.getJSONObject("Data")
-                    val btc_usd = dataaa.getJSONObject("BTC-$bitcoin_monetar")
+
+            if (responseBody != null) {
+                // 5. Parsam JSON-ul primit de la OpenWeather
+                val content = JSONObject(responseBody)
+                val dataaa = content.getJSONObject("Data")
+                val btc_usd = dataaa.getJSONObject("BTC-$bitcoin_monetar")
 //                    val btc_value = btc_usd.getJSONObject("VALUE")
-                    val btc_value = btc_usd.getString("VALUE")
-                    val timestamp = btc_usd.getString("VALUE_LAST_UPDATE_TS")
+                val btc_value = btc_usd.getString("VALUE")
+                val timestamp = btc_usd.getString("VALUE_LAST_UPDATE_TS")
 
-//                    // Structura JSON OpenWeather: main { temp, pressure, humidity }, wind { speed }, weather [ { main } ]
-//                    val main = content.getJSONObject("main")
-//                    val wind = content.getJSONObject("wind")
-//                    val weatherArray = content.getJSONArray("weather")
-//                    val weatherObject = weatherArray.getJSONObject(0)
-//
-//                    val temperature = main.getString("temp")
-//                    val pressure = main.getString("pressure")
-//                    val humidity = main.getString("humidity")
-//                    val windSpeed = wind.getString("speed")
-//                    val condition = weatherObject.getString("main")
+                val int_timestamp = timestamp.toInt()
 
-                    // 6. Cream obiectul si il salvam in Cache (Cerinta 3a)
-                    val bitcoinInformation = BitcoinInformation(
-                        timestamp.toString(), btc_value.toString(),
+                Log.i(Constants.TAG, "$int_timestamp")
+                Log.i(Constants.TAG, "$last_timestamp")
+
+                // 6. Cream obiectul si il salvam in Cache (Cerinta 3a)
+                val bitcoinInformation = BitcoinInformation(
+                    timestamp.toString(), btc_value.toString(),
 //                        temperature, windSpeed, condition, pressure, humidity
-                    )
-                    Log.i(Constants.TAG, "Obiect creat cu succes: $bitcoinInformation")
+                )
 
+//                if (last_timestamp != 0 && int_timestamp - last_timestamp > 5000) {
+                if (last_timestamp == 0) {
+
+                    Log.i(Constants.TAG, "Obiect creat cu succes: $bitcoinInformation")
+//                    last_timestamp = timestamp.toInt()
                     serverThread.setData(bitcoin_monetar, bitcoinInformation)
                     data = bitcoinInformation // Actualizam variabila locala
+                } else {
+                    Log.i(Constants.TAG, "Data found in cache for bitcoin value!")
+//                    last_timestamp = timestamp.toInt()
                 }
-            } else {
-                Log.i(Constants.TAG, "Data found in cache for bitcoin value!")
+
+
             }
+//            } else {
+//                Log.i(Constants.TAG, "Data found in cache for bitcoin value!")
+//            }
+
 
             // 7. Cerinta 3d: Trimitem raspunsul cu tot cu ETICHETA (Label)
             if (data != null) {
+
                 val result = data.toString()
                 // Trimitem rezultatul
                 responseWriter.println(result)
